@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c181f">
+<title>Kamera Overlay Lokasi</title>
+<style>
+:root{--bg:#0c181f;--panel:#16252e;--ink:#eaf2f6;--mute:#93a7b3;--acc:#4cc2e0;--ok:#5fd18b;--warn:#ffb454;--bad:#ff7b6b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+#app{height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#top{display:flex;align-items:center;justify-content:space-between;padding:10px 14px}
+.chip{padding:5px 11px;border-radius:999px;background:var(--panel);font-size:13px;display:flex;gap:7px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad)}
+#stage{flex:1;min-height:0;position:relative;display:grid;place-items:center}
+#cv{max-width:100%;max-height:100%;display:block;background:#000}
+#gate{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:10px;padding:24px;background:rgba(12,24,31,.9);text-align:center}
+#gate h1{font-size:20px;margin:0}
+#gate p{margin:0;color:var(--mute);max-width:34ch}
+#bar{display:flex;align-items:center;justify-content:space-around;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+.btn{background:var(--acc);color:#06222b;border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--panel);color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#shutter{width:76px;height:76px;border-radius:50%;border:0;background:#fff;box-shadow:0 0 0 4px var(--bg),0 0 0 7px #fff;cursor:pointer}
+#shutter:disabled{opacity:.3;cursor:not-allowed}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:80dvh;overflow:auto;z-index:5}
+.sheet label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
+.sheet input[type=text],.sheet select{width:100%;padding:9px 10px;border:1px solid #2c3f4b;border-radius:8px;background:transparent;color:inherit;font:inherit}
+.sheet option{color:#000}
+.chk{display:flex;gap:8px;align-items:center;font-weight:400!important}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#result{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));z-index:10}
+#rimg{flex:1;min-height:0;width:100%;object-fit:contain}
+#racts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#msg{text-align:center;color:var(--mute);font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div class="chip"><span class="dot" id="dot"></span><span id="gtxt">GPS mati</span></div>
+    <div class="chip" id="clock"></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" width="16" height="9"></canvas>
+    <div id="gate">
+      <h1 id="gateT"></h1><p id="gateM"></p>
+      <button class="btn" id="gateB" hidden></button>
+    </div>
+  </div>
+  <div id="bar">
+    <button class="btn ghost" id="setBtn">Atur</button>
+    <button id="shutter" aria-label="Ambil foto" disabled></button>
+    <button class="btn ghost" id="flipBtn">Balik</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <label for="s_label">Nama lokasi (opsional, ikut tercetak)</label>
+  <input type="text" id="s_label" placeholder="Contoh: Gudang Sleman">
+  <label class="chk"><input type="checkbox" id="s_showMap"> Tampilkan peta mini</label>
+  <label for="s_zoom">Cakupan peta: <span id="zv"></span> (kecil = luas, besar = detail jalan)</label>
+  <input type="range" id="s_zoom" min="8" max="18" style="width:100%">
+  <label for="s_acc">Akurasi GPS minimum</label>
+  <select id="s_acc"><option value="20">±20 m (ketat)</option><option value="50">±50 m</option><option value="100">±100 m</option><option value="0">Tanpa batas</option></select>
+  <div class="row">
+    <div><label for="s_pos">Posisi overlay</label><select id="s_pos"><option value="bl">Kiri bawah</option><option value="br">Kanan bawah</option><option value="tl">Kiri atas</option><option value="tr">Kanan atas</option></select></div>
+    <div><label for="s_size">Ukuran overlay</label><input type="range" id="s_size" min="60" max="180" style="width:100%"></div>
+  </div>
+  <p style="margin:14px 0 0;text-align:right"><button class="btn" id="closeSet">Selesai</button></p>
+</div>
+
+<div id="result" hidden>
+  <img id="rimg" alt="Hasil foto">
+  <div id="msg"></div>
+  <div id="racts">
+    <button class="btn" id="saveBtn">Simpan</button>
+    <button class="btn ghost" id="shareBtn" hidden>Bagikan</button>
+    <button class="btn ghost" id="againBtn">Ambil lagi</button>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),vid=document.createElement('video');
+vid.playsInline=true;vid.muted=true;
+let stream=null,facing='environment',fix=null,watchId=null,gpsErr='',camErr='',started=false,lastDraw=0,lastBlob=null,lastName='foto.jpg',lastUrl='';
+const S={acc:50,zoom:13,showMap:true,label:'',pos:'bl',size:100};
+try{Object.assign(S,JSON.parse(localStorage.getItem('ov_s')||'{}'))}catch(e){}
+const persist=()=>{try{localStorage.setItem('ov_s',JSON.stringify(S))}catch(e){}};
+
+/* ---------- pengaturan ---------- */
+[['acc','value',Number],['zoom','value',Number],['showMap','checked',Boolean],['label','value',String],['pos','value',String],['size','value',Number]].forEach(([k,p,t])=>{
+  const el=$('s_'+k);el[p]=S[k];
+  el.addEventListener('input',()=>{S[k]=t(el[p]);persist();$('zv').textContent=S.zoom;gpsUI()});
+});
+$('zv').textContent=S.zoom;
+$('setBtn').onclick=()=>{$('sheet').hidden=false};
+$('closeSet').onclick=()=>{$('sheet').hidden=true};
+
+/* ---------- format ---------- */
+const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const pad2=n=>String(n).padStart(2,'0');
+const fmtC=(v,p,n)=>Math.abs(v).toFixed(6)+'° '+(v>=0?p:n);
+
+/* ---------- peta (Esri, dengan skema offline sebagai dasar) ---------- */
+const tiles=new Map();
+function tile(z,x,y){
+  const k=z+'/'+x+'/'+y;
+  if(tiles.has(k))return tiles.get(k);
+  const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{im.ok=true};im.onerror=()=>{im.bad=true};
+  im.src='https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+k.replace(/^(\d+)\/(\d+)\/(\d+)$/,'$1/$3/$2');
+  tiles.set(k,im);return im;
+}
+function schem(x,y,s){
+  ctx.fillStyle='#23414d';ctx.fillRect(x,y,s,s);
+  ctx.strokeStyle='rgba(255,255,255,.13)';ctx.lineWidth=Math.max(1,s/90);
+  for(let i=1;i<6;i++){const d=i*s/6;ctx.beginPath();ctx.moveTo(x+d,y);ctx.lineTo(x+d,y+s);ctx.moveTo(x,y+d);ctx.lineTo(x+s,y+d);ctx.stroke()}
+  ctx.strokeStyle='rgba(255,255,255,.22)';
+  [.16,.32].forEach(r=>{ctx.beginPath();ctx.arc(x+s/2,y+s/2,s*r,0,7);ctx.stroke()});
+  ctx.fillStyle='rgba(255,255,255,.8)';ctx.font='700 '+s*.14+'px "Segoe UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.fillText('U',x+s*.88,y+s*.05);
+  ctx.beginPath();ctx.moveTo(x+s*.88,y+s*.2);ctx.lineTo(x+s*.84,y+s*.3);ctx.lineTo(x+s*.92,y+s*.3);ctx.fill();
+}
+function pin(cx,cy,s){
+  const r=s*.07;
+  ctx.fillStyle='#ff6a2b';ctx.beginPath();ctx.arc(cx,cy-r*1.6,r,Math.PI*.82,Math.PI*2.18);ctx.lineTo(cx,cy);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx,cy-r*1.6,r*.4,0,7);ctx.fill();
+}
+function esri(x,y,s,lat,lon){
+  const z=S.zoom,n=2**z,la=lat*Math.PI/180;
+  const tx=(lon+180)/360*n,ty=(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*n,f=s/(256*1.6);let ok=false;
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+    const X=Math.floor(tx)+dx,Y=Math.floor(ty)+dy;
+    if(Y<0||Y>=n)continue;
+    const im=tile(z,((X%n)+n)%n,Y);
+    if(im.ok){ok=true;ctx.drawImage(im,x+s/2+(X-tx)*256*f,y+s/2+(Y-ty)*256*f,256*f+1,256*f+1)}
+  }
+  return ok;
+}
+
+/* ---------- overlay ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function overlay(W,H,d,f){
+  const tz=-d.getTimezoneOffset(),tzs='GMT'+(tz<0?'-':'+')+pad2(Math.floor(Math.abs(tz)/60))+':'+pad2(Math.abs(tz)%60);
+  const lines=[
+    {s:pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds())+'  '+tzs,w:700,k:1.55},
+    {s:HARI[d.getDay()]+', '+d.getDate()+' '+BLN[d.getMonth()]+' '+d.getFullYear(),w:400,k:.95}
+  ];
+  if(f)lines.push({s:fmtC(f.lat,'N','S')+', '+fmtC(f.lon,'E','W')+'  (±'+Math.round(f.acc)+' m)',w:400,k:.95});
+  const label=S.label.trim();if(label)lines.push({s:label,w:600,k:.95});
+  const u=Math.min(W,H)*.03*(S.size/100),p=u*.7,gap=u*.35,showMap=S.showMap&&f,ms=u*7.5;
+  const maxText=Math.max(u*4,W*.95-p*2-(showMap?ms+p:0)-u*2);
+  let tw=0,th=0;
+  lines.forEach(l=>{ctx.font=l.w+' '+u*l.k+'px "Segoe UI",system-ui,sans-serif';l.h=u*l.k*1.2;tw=Math.max(tw,Math.min(ctx.measureText(l.s).width,maxText));th+=l.h+gap});
+  th-=gap;
+  const pw=p*2+(showMap?ms+p:0)+tw,ph=p*2+Math.max(showMap?ms:0,th);
+  const px=S.pos[1]==='l'?u:W-pw-u,py=S.pos[0]==='t'?u:H-ph-u;
+  ctx.fillStyle='rgba(12,24,31,.74)';rr(px,py,pw,ph,u*.6);ctx.fill();
+  let tx=px+p;
+  if(showMap){
+    const mx=px+p,my=py+(ph-ms)/2;
+    ctx.save();rr(mx,my,ms,ms,u*.35);ctx.clip();
+    schem(mx,my,ms);
+    if(esri(mx,my,ms,f.lat,f.lon)){
+      ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillRect(mx,my+ms-u*.8,ms,u*.8);
+      ctx.fillStyle='#222';ctx.font='400 '+u*.5+'px sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
+      ctx.fillText('Tiles © Esri ',mx+ms,my+ms-u*.4);
+    }
+    pin(mx+ms/2,my+ms/2,ms);
+    ctx.restore();tx+=ms+p;
+  }
+  let y=py+(ph-th)/2;
+  ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle='#fff';
+  lines.forEach(l=>{ctx.font=l.w+' '+u*l.k+'px "Segoe UI",system-ui,sans-serif';ctx.fillText(l.s,tx,y,maxText);y+=l.h+gap});
+}
+function render(){
+  const W=vid.videoWidth,H=vid.videoHeight;if(!W)return;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  ctx.drawImage(vid,0,0,W,H);
+  overlay(W,H,new Date(),fresh()?fix:null);
+}
+function loop(ts){
+  requestAnimationFrame(loop);
+  if(!stream||vid.readyState<2||ts-lastDraw<66)return;
+  lastDraw=ts;render();
+}
+
+/* ---------- GPS ---------- */
+const fresh=()=>!!fix&&Date.now()-fix.rx<60000;
+const ready=()=>fresh()&&(S.acc===0||fix.acc<=S.acc);
+function startGPS(){
+  if(!('geolocation' in navigator)){gpsErr='nosupport';gpsUI();return}
+  if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+  gpsErr='';fix=null;gpsUI();
+  watchId=navigator.geolocation.watchPosition(
+    p=>{fix={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,rx:Date.now()};gpsErr='';gpsUI()},
+    e=>{gpsErr=e.code===1?'denied':e.code===2?'unavail':'timeout';gpsUI()},
+    {enableHighAccuracy:true,maximumAge:0,timeout:20000}
+  );
+}
+function gpsUI(){
+  const fr=fresh(),ok=ready();
+  $('dot').style.background=ok?'var(--ok)':fr?'var(--warn)':'var(--bad)';
+  $('gtxt').textContent=ok?'GPS ±'+Math.round(fix.acc)+' m':fr?'GPS ±'+Math.round(fix.acc)+' m (kurang akurat)':started?'GPS belum siap':'GPS belum dimulai';
+  $('shutter').disabled=!ok||!stream;
+  let t='',m='',b='';
+  if(!window.isSecureContext||!navigator.mediaDevices){t='Perlu HTTPS atau localhost';m='Kamera dan GPS hanya bisa dipakai jika halaman dibuka lewat https:// atau http://localhost.'}
+  else if(!started){t='Photo Geo-Timestamp';m='Foto otomatis diberi waktu, koordinat, dan peta. Foto hanya bisa diambil setelah GPS aktif.';b='Mulai'}
+  else if(camErr){t='Kamera belum bisa dipakai';m=camErr;b='Coba lagi'}
+  else if(!ok){
+    if(!fr&&gpsErr==='nosupport'){t='GPS tidak didukung';m='Browser ini tidak bisa membaca lokasi.'}
+    else if(!fr&&gpsErr==='denied'){t='Izin lokasi ditolak';m='Ketuk ikon gembok di kolom alamat, izinkan Lokasi untuk situs ini, lalu ketuk Coba lagi.';b='Coba lagi'}
+    else if(!fr&&gpsErr==='unavail'){t='Aktifkan GPS dulu';m='Nyalakan Lokasi di pengaturan cepat HP (akurasi tinggi), lalu ketuk Coba lagi. Foto tidak bisa diambil sebelum GPS aktif.';b='Coba lagi'}
+    else if(!fr&&gpsErr==='timeout'){t='Sinyal GPS belum didapat';m='Pindah ke tempat terbuka dan pastikan Lokasi menyala, lalu coba lagi.';b='Coba lagi'}
+    else if(!fr){t='Mencari sinyal GPS…';m='Tunggu sebentar. Pastikan Lokasi di HP menyala.';b='Coba lagi'}
+    else{t='Menunggu akurasi GPS';m='Akurasi sekarang ±'+Math.round(fix.acc)+' m, target ±'+S.acc+' m. Pindah ke tempat terbuka atau longgarkan batas di Atur.'}
+  }
+  $('gate').hidden=!t;$('gateT').textContent=t;$('gateM').textContent=m;$('gateB').hidden=!b;$('gateB').textContent=b;
+}
+setInterval(()=>{const d=new Date();$('clock').textContent=pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());if(started)gpsUI()},1000);
+
+/* ---------- kamera ---------- */
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+async function startCam(){
+  stopCam();camErr='';
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});
+    vid.srcObject=stream;await vid.play();
+  }catch(e){
+    stream=null;
+    camErr=e.name==='NotAllowedError'?'Izin kamera ditolak. Izinkan Kamera untuk situs ini di pengaturan browser, lalu coba lagi.':'Kamera tidak bisa dibuka ('+(e.message||e.name)+').';
+  }
+  gpsUI();
+}
+$('gateB').onclick=async()=>{
+  if(!started){started=true;startGPS();await startCam();requestAnimationFrame(loop)}
+  else if(camErr)startCam();
+  else startGPS();
+};
+$('flipBtn').onclick=()=>{facing=facing==='environment'?'user':'environment';if(started)startCam()};
+
+/* ---------- ambil foto ---------- */
+$('shutter').onclick=()=>{
+  if(!ready()||!stream)return;
+  render();
+  try{
+    cv.toBlob(b=>{
+      if(!b)return;
+      const d=new Date();
+      lastName='foto-'+d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'-'+pad2(d.getHours())+pad2(d.getMinutes())+pad2(d.getSeconds())+'.jpg';
+      lastBlob=b;if(lastUrl)URL.revokeObjectURL(lastUrl);lastUrl=URL.createObjectURL(b);
+      $('rimg').src=lastUrl;$('msg').textContent='';$('result').hidden=false;
+      $('shareBtn').hidden=!(navigator.canShare&&navigator.canShare({files:[new File([b],lastName,{type:'image/jpeg'})]}));
+    },'image/jpeg',.92);
+  }catch(e){alert('Gagal mengambil foto: '+e.message)}
+};
+$('againBtn').onclick=()=>{$('result').hidden=true};
+$('saveBtn').onclick=()=>{
+  if(!lastBlob)return;
+  const a=document.createElement('a');a.href=lastUrl;a.download=lastName;document.body.appendChild(a);a.click();a.remove();
+  $('msg').textContent='Foto disimpan ke folder Unduhan. Jika tidak muncul di Galeri, pakai tombol Bagikan lalu pilih Simpan ke Foto.';
+};
+$('shareBtn').onclick=async()=>{
+  try{await navigator.share({files:[new File([lastBlob],lastName,{type:'image/jpeg'})]})}catch(e){}
+};
+gpsUI();
+})();
+</script>
+</body>
+</html>
