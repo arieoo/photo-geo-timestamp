@@ -25,7 +25,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #gate{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:10px;padding:24px;background:rgba(12,24,31,.9);text-align:center}
 #gate h1{font-size:20px;margin:0}
 #gate p{margin:0;color:var(--mute);max-width:34ch}
-#bar{flex:none;position:relative;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:space-around;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+#bar{flex:none;position:relative;z-index:20;background:var(--bg);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
 .btn{background:var(--acc);color:#06222b;border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:600;cursor:pointer}
 .btn.ghost{background:var(--panel);color:var(--ink)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -44,6 +44,19 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #camBtn{width:48px;height:48px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 #camBtn svg{transition:transform .4s}
 #camBtn:disabled{opacity:.4;cursor:not-allowed}
+#tmrBtn{position:relative;width:48px;height:48px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+#tmrBtn.on{color:var(--acc)}
+#tmrBadge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--acc);color:#06222b;font-size:11px;font-weight:700;display:grid;place-items:center}
+.bgrp{display:flex;align-items:center;gap:6px}
+.bgrp.r{justify-self:end}
+.tmrWrap{position:relative}
+#tmrMenu{position:absolute;left:0;bottom:calc(100% + 10px);background:var(--panel);border-radius:12px;padding:6px;min-width:150px;box-shadow:0 6px 24px rgba(0,0,0,.5);z-index:25}
+#tmrMenu button{display:flex;justify-content:space-between;gap:16px;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;padding:10px 12px;border-radius:8px;cursor:pointer;text-align:left}
+#tmrMenu button[aria-checked=true]{background:rgba(76,194,224,.16);color:var(--acc)}
+#tmrMenu i{font-style:normal}
+#tmrBtn:disabled{opacity:.4;cursor:not-allowed}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:min(34vw,200px);font-weight:700;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.6);z-index:6;pointer-events:none}
+#shutter.cancel{background:var(--bad)}
 #toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(12,24,31,.85);padding:6px 14px;border-radius:999px;font-size:13px;z-index:6}
 @media (max-height:500px){#top{padding:4px 14px}#bar{padding:6px 14px calc(6px + env(safe-area-inset-bottom))}#shutter{width:58px;height:58px}}
 </style>
@@ -61,11 +74,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <button class="btn" id="gateB" hidden></button>
     </div>
     <div id="toast" hidden></div>
+    <div id="count" hidden></div>
   </div>
   <div id="bar">
-    <button class="btn ghost" id="setBtn">Atur</button>
+    <div class="bgrp">
+      <button class="btn ghost" id="setBtn">Atur</button>
+      <div class="tmrWrap">
+        <button id="tmrBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="tmrMenu" aria-label="Timer: mati"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span id="tmrBadge" hidden></span></button>
+        <div id="tmrMenu" role="menu" hidden><button role="menuitemradio" data-v="0" aria-checked="false">Mati<i></i></button><button role="menuitemradio" data-v="2" aria-checked="false">2 detik<i></i></button><button role="menuitemradio" data-v="5" aria-checked="false">5 detik<i></i></button><button role="menuitemradio" data-v="10" aria-checked="false">10 detik<i></i></button></div>
+      </div>
+    </div>
     <button id="shutter" aria-label="Ambil foto" disabled></button>
-    <button id="camBtn" aria-label="Ganti kamera" title="Ganti kamera" disabled><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.2L21 16"/><path d="M21 21v-5h-5"/></svg></button>
+    <div class="bgrp r"><button id="camBtn" aria-label="Ganti kamera" title="Ganti kamera" disabled><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.2L21 16"/><path d="M21 21v-5h-5"/></svg></button></div>
   </div>
 </div>
 
@@ -100,7 +120,7 @@ const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d'),vid=document.createElement('video');
 vid.playsInline=true;vid.muted=true;
 let stream=null,facing='environment',fix=null,watchId=null,gpsErr='',camErr='',started=false,lastDraw=0,lastBlob=null,lastName='foto.jpg',lastUrl='';
-const S={acc:50,zoom:13,showMap:true,label:'',pos:'bl',size:100,cam:''};
+const S={acc:50,zoom:13,showMap:true,label:'',pos:'bl',size:100,cam:'',timer:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ov_s')||'{}'))}catch(e){}
 const persist=()=>{try{localStorage.setItem('ov_s',JSON.stringify(S))}catch(e){}};
 
@@ -220,7 +240,7 @@ function gpsUI(){
   const fr=fresh(),ok=ready();
   $('dot').style.background=ok?'var(--ok)':fr?'var(--warn)':'var(--bad)';
   $('gtxt').textContent=ok?'GPS ±'+Math.round(fix.acc)+' m':fr?'GPS ±'+Math.round(fix.acc)+' m (kurang akurat)':started?'GPS belum siap':'GPS belum dimulai';
-  $('shutter').disabled=!ok||!stream;
+  $('shutter').disabled=(!ok||!stream)&&!cdT;
   let t='',m='',b='';
   if(!window.isSecureContext||!navigator.mediaDevices){t='Perlu HTTPS atau localhost';m='Kamera dan GPS hanya bisa dipakai jika halaman dibuka lewat https:// atau http://localhost.'}
   else if(!started){t='Photo Geo-Timestamp';m='Foto otomatis diberi waktu, koordinat, dan peta. Foto hanya bisa diambil setelah GPS aktif.';b='Mulai'}
@@ -282,8 +302,8 @@ $('camBtn').addEventListener('click',()=>{
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',listCams);
 
 /* ---------- ambil foto ---------- */
-$('shutter').onclick=()=>{
-  if(!ready()||!stream)return;
+function capture(){
+  if(!ready()||!stream){toast('GPS belum siap, foto dibatalkan');return}
   render();
   try{
     cv.toBlob(b=>{
@@ -295,6 +315,36 @@ $('shutter').onclick=()=>{
       $('shareBtn').hidden=!(navigator.canShare&&navigator.canShare({files:[new File([b],lastName,{type:'image/jpeg'})]}));
     },'image/jpeg',.92);
   }catch(e){alert('Gagal mengambil foto: '+e.message)}
+}
+let cd=0,cdT=0;
+const TM=[0,2,5,10];
+function tmrUI(){
+  const t=S.timer,b=$('tmrBtn');
+  b.classList.toggle('on',!!t);
+  $('tmrBadge').hidden=!t;$('tmrBadge').textContent=t||'';
+  b.setAttribute('aria-label','Timer: '+(t?t+' detik':'mati'));
+  document.querySelectorAll('#tmrMenu button').forEach(x=>{const on=+x.dataset.v===t;x.setAttribute('aria-checked',String(on));x.querySelector('i').textContent=on?'✓':''});
+}
+function closeTmr(){$('tmrMenu').hidden=true;$('tmrBtn').setAttribute('aria-expanded','false')}
+$('tmrBtn').addEventListener('click',e=>{
+  e.stopPropagation();const h=$('tmrMenu').hidden;$('tmrMenu').hidden=!h;$('tmrBtn').setAttribute('aria-expanded',String(h));
+  if(h){const c=$('tmrMenu').querySelector('[aria-checked=true]');if(c)c.focus()}
+});
+$('tmrMenu').addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;S.timer=+x.dataset.v;persist();tmrUI();closeTmr();$('tmrBtn').focus()});
+document.addEventListener('click',e=>{if(!e.target.closest('.tmrWrap'))closeTmr()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTmr()});
+function tick(){if(navigator.vibrate)navigator.vibrate(40)}
+function stopCount(){clearInterval(cdT);cdT=0;cd=0;$('count').hidden=true;$('shutter').classList.remove('cancel');$('setBtn').disabled=false;$('tmrBtn').disabled=false;$('camBtn').disabled=cams.length<2;gpsUI()}
+function startCount(){
+  closeTmr();cd=S.timer;$('count').textContent=cd;$('count').hidden=false;$('shutter').classList.add('cancel');
+  ['setBtn','tmrBtn','camBtn'].forEach(id=>{$(id).disabled=true});
+  tick();
+  cdT=setInterval(()=>{cd--;if(cd<=0){stopCount();capture();return}$('count').textContent=cd;tick()},1000);
+}
+$('shutter').onclick=()=>{
+  if(cdT){stopCount();return}
+  if(!ready()||!stream)return;
+  if(S.timer)startCount();else capture();
 };
 $('againBtn').onclick=()=>{$('result').hidden=true};
 $('saveBtn').onclick=()=>{
@@ -305,7 +355,7 @@ $('saveBtn').onclick=()=>{
 $('shareBtn').onclick=async()=>{
   try{await navigator.share({files:[new File([lastBlob],lastName,{type:'image/jpeg'})]})}catch(e){}
 };
-gpsUI();
+tmrUI();gpsUI();
 })();
 </script>
 </body>
