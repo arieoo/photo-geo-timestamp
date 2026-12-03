@@ -50,7 +50,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .bgrp{display:flex;align-items:center;gap:6px}
 .bgrp.r{justify-self:end}
 .tmrWrap{position:relative}
-#tmrMenu{position:absolute;left:0;bottom:calc(100% + 10px);background:var(--panel);border-radius:12px;padding:6px;min-width:150px;box-shadow:0 6px 24px rgba(0,0,0,.5);z-index:25}
+#tmrMenu{position:absolute;right:0;bottom:calc(100% + 10px);background:var(--panel);border-radius:12px;padding:6px;min-width:150px;box-shadow:0 6px 24px rgba(0,0,0,.5);z-index:25}
 #tmrMenu button{display:flex;justify-content:space-between;gap:16px;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;padding:10px 12px;border-radius:8px;cursor:pointer;text-align:left}
 #tmrMenu button[aria-checked=true]{background:rgba(76,194,224,.16);color:var(--acc)}
 #tmrMenu i{font-style:normal}
@@ -79,13 +79,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <div id="bar">
     <div class="bgrp">
       <button class="btn ghost" id="setBtn">Atur</button>
-      <div class="tmrWrap">
-        <button id="tmrBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="tmrMenu" aria-label="Timer: mati"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span id="tmrBadge" hidden></span></button>
-        <div id="tmrMenu" role="menu" hidden><button role="menuitemradio" data-v="0" aria-checked="false">Mati<i></i></button><button role="menuitemradio" data-v="2" aria-checked="false">2 detik<i></i></button><button role="menuitemradio" data-v="5" aria-checked="false">5 detik<i></i></button><button role="menuitemradio" data-v="10" aria-checked="false">10 detik<i></i></button></div>
-      </div>
     </div>
     <button id="shutter" aria-label="Ambil foto" disabled></button>
-    <div class="bgrp r"><button id="camBtn" aria-label="Ganti kamera" title="Ganti kamera" disabled><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.2L21 16"/><path d="M21 21v-5h-5"/></svg></button></div>
+    <div class="bgrp r"><div class="tmrWrap">
+        <button id="tmrBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="tmrMenu" aria-label="Timer: mati"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span id="tmrBadge" hidden></span></button>
+        <div id="tmrMenu" role="menu" hidden><button role="menuitemradio" data-v="0" aria-checked="false">Mati<i></i></button><button role="menuitemradio" data-v="2" aria-checked="false">2 detik<i></i></button><button role="menuitemradio" data-v="5" aria-checked="false">5 detik<i></i></button><button role="menuitemradio" data-v="10" aria-checked="false">10 detik<i></i></button></div>
+      </div><button id="camBtn" aria-label="Ganti kamera" title="Ganti kamera" disabled><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15.5-6.2L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.2L21 16"/><path d="M21 21v-5h-5"/></svg></button></div>
   </div>
 </div>
 
@@ -93,6 +92,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <label for="s_label">Nama lokasi (opsional, ikut tercetak)</label>
   <input type="text" id="s_label" placeholder="Contoh: Gudang Sleman">
   <label class="chk"><input type="checkbox" id="s_showMap"> Tampilkan peta mini</label>
+  <label class="chk"><input type="checkbox" id="s_addr"> Tampilkan detail alamat: jalan, kelurahan, kecamatan, kota/kabupaten, provinsi (butuh internet)</label>
+  <p id="addrDbg" style="font-size:12px;color:var(--mute);margin:6px 0 0">Alamat: © OpenStreetMap contributors (Nominatim)</p>
   <label for="s_zoom">Cakupan peta: <span id="zv"></span> (kecil = luas, besar = detail jalan)</label>
   <input type="range" id="s_zoom" min="8" max="18" style="width:100%">
   <label for="s_acc">Akurasi GPS minimum</label>
@@ -120,14 +121,14 @@ const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d'),vid=document.createElement('video');
 vid.playsInline=true;vid.muted=true;
 let stream=null,facing='environment',fix=null,watchId=null,gpsErr='',camErr='',started=false,lastDraw=0,lastBlob=null,lastName='foto.jpg',lastUrl='';
-const S={acc:50,zoom:13,showMap:true,label:'',pos:'bl',size:100,cam:'',timer:0};
+const S={acc:50,zoom:13,showMap:true,label:'',pos:'bl',size:100,cam:'',timer:0,addr:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ov_s')||'{}'))}catch(e){}
 const persist=()=>{try{localStorage.setItem('ov_s',JSON.stringify(S))}catch(e){}};
 
 /* ---------- pengaturan ---------- */
-[['acc','value',Number],['zoom','value',Number],['showMap','checked',Boolean],['label','value',String],['pos','value',String],['size','value',Number]].forEach(([k,p,t])=>{
+[['acc','value',Number],['zoom','value',Number],['showMap','checked',Boolean],['addr','checked',Boolean],['label','value',String],['pos','value',String],['size','value',Number]].forEach(([k,p,t])=>{
   const el=$('s_'+k);el[p]=S[k];
-  el.addEventListener('input',()=>{S[k]=t(el[p]);persist();$('zv').textContent=S.zoom;gpsUI()});
+  el.addEventListener('input',()=>{S[k]=t(el[p]);persist();$('zv').textContent=S.zoom;if(k==='addr')lookupAddr();gpsUI()});
 });
 $('zv').textContent=S.zoom;
 $('setBtn').onclick=()=>{$('sheet').hidden=false};
@@ -181,15 +182,21 @@ function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ct
 function overlay(W,H,d,f){
   const tz=-d.getTimezoneOffset(),tzs='GMT'+(tz<0?'-':'+')+pad2(Math.floor(Math.abs(tz)/60))+':'+pad2(Math.abs(tz)%60);
   const lines=[
-    {s:pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds())+'  '+tzs,w:700,k:1.55},
+    {s:pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds()),tz:tzs,w:700,k:1.55},
     {s:HARI[d.getDay()]+', '+d.getDate()+' '+BLN[d.getMonth()]+' '+d.getFullYear(),w:400,k:.95}
   ];
   if(f)lines.push({s:fmtC(f.lat,'N','S')+', '+fmtC(f.lon,'E','W')+'  (±'+Math.round(f.acc)+' m)',w:400,k:.95});
+  const ad=aOK()?addr:null;
+  if(ad){if(ad.road)lines.push({s:ad.road,w:600,k:.95});if(ad.l2)lines.push({s:ad.l2,w:400,k:.88});if(ad.l3)lines.push({s:ad.l3,w:400,k:.88})}
   const label=S.label.trim();if(label)lines.push({s:label,w:600,k:.95});
   const u=Math.min(W,H)*.03*(S.size/100),p=u*.7,gap=u*.35,showMap=S.showMap&&f,ms=u*7.5;
   const maxText=Math.max(u*4,W*.95-p*2-(showMap?ms+p:0)-u*2);
   let tw=0,th=0;
-  lines.forEach(l=>{ctx.font=l.w+' '+u*l.k+'px "Segoe UI",system-ui,sans-serif';l.h=u*l.k*1.2;tw=Math.max(tw,Math.min(ctx.measureText(l.s).width,maxText));th+=l.h+gap});
+  lines.forEach(l=>{
+    ctx.font=l.w+' '+u*l.k+'px "Segoe UI",system-ui,sans-serif';l.h=u*l.k*1.2;
+    let w=Math.min(ctx.measureText(l.s).width,maxText);
+    if(l.tz){ctx.font='400 '+u*.75+'px "Segoe UI",system-ui,sans-serif';w+=u*.45+ctx.measureText(l.tz).width}
+    tw=Math.max(tw,w);th+=l.h+gap});
   th-=gap;
   const pw=p*2+(showMap?ms+p:0)+tw,ph=p*2+Math.max(showMap?ms:0,th);
   const px=S.pos[1]==='l'?u:W-pw-u,py=S.pos[0]==='t'?u:H-ph-u;
@@ -209,7 +216,17 @@ function overlay(W,H,d,f){
   }
   let y=py+(ph-th)/2;
   ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle='#fff';
-  lines.forEach(l=>{ctx.font=l.w+' '+u*l.k+'px "Segoe UI",system-ui,sans-serif';ctx.fillText(l.s,tx,y,maxText);y+=l.h+gap});
+  lines.forEach(l=>{
+    ctx.font=l.w+' '+u*l.k+'px "Segoe UI",system-ui,sans-serif';
+    if(l.tz){
+      ctx.textBaseline='alphabetic';const yb=y+u*l.k*.9;
+      ctx.fillText(l.s,tx,yb,maxText);
+      const w=Math.min(ctx.measureText(l.s).width,maxText);
+      ctx.font='400 '+u*.75+'px "Segoe UI",system-ui,sans-serif';ctx.fillStyle='rgba(255,255,255,.72)';
+      ctx.fillText(l.tz,tx+w+u*.45,yb);
+      ctx.fillStyle='#fff';ctx.textBaseline='top';
+    }else ctx.fillText(l.s,tx,y,maxText);
+    y+=l.h+gap});
 }
 function render(){
   const W=vid.videoWidth,H=vid.videoHeight;if(!W)return;
@@ -226,12 +243,54 @@ function loop(ts){
 /* ---------- GPS ---------- */
 const fresh=()=>!!fix&&Date.now()-fix.rx<60000;
 const ready=()=>fresh()&&(S.acc===0||fix.acc<=S.acc);
+
+/* ---------- detail alamat (Nominatim / OpenStreetMap) ---------- */
+let addr=null,addrBusy=false,addrLast=0,addrFor=null;
+const dist=(a,b)=>{const R=6371000,t=x=>x*Math.PI/180,dl=t(b.lat-a.lat),dn=t(b.lon-a.lon),h=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const aOK=()=>!!(S.addr&&addr&&addrFor&&fix&&dist(addrFor,fix)<120);
+function parseAddr(a){
+  const g=k=>a[k]||'';
+  const road=g('road')||g('pedestrian')||g('footway')||g('path')||g('living_street')||g('residential')||g('cycleway');
+  const isKab=n=>/^(kabupaten|kab\.?|kota|kotamadya)\s/i.test(n),isKec=n=>/^(kecamatan|kec\.?)\s/i.test(n),isKel=n=>/^(kelurahan|kel\.?|desa)\s/i.test(n);
+  const used=new Set();
+  const pick=(keys,fn)=>{for(const k of keys){if(!used.has(k)&&g(k)&&(!fn||fn(g(k)))){used.add(k);return g(k)}}return''};
+  const all=['village','hamlet','neighbourhood','quarter','suburb','city_district','district','borough','municipality','town','city','county','regency','state_district'];
+  let kab=pick(all,isKab)||pick(['city','county','regency','town'],n=>!isKec(n)&&!isKel(n));
+  let kec=pick(all,isKec)||pick(['city_district','municipality','district','borough'],n=>!isKel(n));
+  let kel=pick(all,isKel)||pick(['village','neighbourhood','quarter','hamlet','suburb'],n=>!isKec(n));
+  if(!kec&&kel&&!used.has('suburb')&&g('suburb'))kec=g('suburb');
+  let kl='Kel./Desa';
+  if(/^desa\s/i.test(kel))kl='Desa';else if(/^(kelurahan|kel\.?)\s/i.test(kel))kl='Kel.';
+  kel=kel.replace(/^(kelurahan|kel\.?|desa)\s+/i,'');kec=kec.replace(/^(kecamatan|kec\.?)\s+/i,'');
+  const prov=g('state').replace(/^Daerah Istimewa /i,'DI ').replace(/^Daerah Khusus Ibukota /i,'DKI ');
+  return{road,l2:[kel&&kl+' '+kel,kec&&'Kec. '+kec].filter(Boolean).join(', '),l3:[kab,prov].filter(Boolean).join(', ')};
+}
+async function lookupAddr(){
+  if(!S.addr||!fix||addrBusy)return;
+  if(addr&&addrFor&&dist(addrFor,fix)<30)return;
+  if(Date.now()<addrLast)return;
+  addrBusy=true;addrLast=Date.now()+5000;
+  const f={lat:fix.lat,lon:fix.lon};
+  try{
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
+    const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=id&lat='+f.lat+'&lon='+f.lon,{signal:ac.signal});
+    clearTimeout(to);
+    if(!r.ok)throw new Error('http');
+    const j=await r.json();
+    if(j&&j.address){
+      addr=parseAddr(j.address);addrFor=f;
+      $('addrDbg').textContent='Data alamat OpenStreetMap: '+Object.entries(j.address).filter(([k])=>!/^(ISO|country|postcode)/.test(k)).map(([k,v])=>k+'='+v).join('; ');
+    }
+  }catch(e){addrLast=Date.now()+30000}
+  addrBusy=false;
+}
+
 function startGPS(){
   if(!('geolocation' in navigator)){gpsErr='nosupport';gpsUI();return}
   if(watchId!==null)navigator.geolocation.clearWatch(watchId);
   gpsErr='';fix=null;gpsUI();
   watchId=navigator.geolocation.watchPosition(
-    p=>{fix={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,rx:Date.now()};gpsErr='';gpsUI()},
+    p=>{fix={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,rx:Date.now()};gpsErr='';gpsUI();lookupAddr()},
     e=>{gpsErr=e.code===1?'denied':e.code===2?'unavail':'timeout';gpsUI()},
     {enableHighAccuracy:true,maximumAge:0,timeout:20000}
   );
@@ -255,7 +314,7 @@ function gpsUI(){
   }
   $('gate').hidden=!t;$('gateT').textContent=t;$('gateM').textContent=m;$('gateB').hidden=!b;$('gateB').textContent=b;
 }
-setInterval(()=>{const d=new Date();$('clock').textContent=pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());if(started)gpsUI()},1000);
+setInterval(()=>{const d=new Date();$('clock').textContent=pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());if(started){gpsUI();lookupAddr()}},1000);
 
 /* ---------- kamera ---------- */
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
@@ -305,13 +364,14 @@ if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.med
 function capture(){
   if(!ready()||!stream){toast('GPS belum siap, foto dibatalkan');return}
   render();
+  const noAddr=S.addr&&!aOK();
   try{
     cv.toBlob(b=>{
       if(!b)return;
       const d=new Date();
       lastName='foto-'+d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'-'+pad2(d.getHours())+pad2(d.getMinutes())+pad2(d.getSeconds())+'.jpg';
       lastBlob=b;if(lastUrl)URL.revokeObjectURL(lastUrl);lastUrl=URL.createObjectURL(b);
-      $('rimg').src=lastUrl;$('msg').textContent='';$('result').hidden=false;
+      $('rimg').src=lastUrl;$('msg').textContent=noAddr?'Detail alamat belum tersedia (offline atau belum terbaca), jadi tidak ikut tercetak.':'';$('result').hidden=false;
       $('shareBtn').hidden=!(navigator.canShare&&navigator.canShare({files:[new File([b],lastName,{type:'image/jpeg'})]}));
     },'image/jpeg',.92);
   }catch(e){alert('Gagal mengambil foto: '+e.message)}
